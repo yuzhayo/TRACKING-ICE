@@ -160,6 +160,32 @@
     )
   }
 
+  // A mouse reports one pointer, so pinch is unreachable and a desktop user can
+  // only pan. The wheel fills that gap: Ctrl zooms, Alt rotates, both about the
+  // photo centre - the same pivot drawCrop already uses for the touch path.
+  const ZOOM_PER_DELTA = 0.0015
+  const ROT_PER_DELTA = 0.03
+
+  function onWheel(event: WheelEvent) {
+    if (!img || !canvas) return
+    const zooming = event.ctrlKey
+    const rotating = event.altKey
+    if (!zooming && !rotating) return
+    // Ctrl + wheel is Chrome's page zoom. Blocking only the modified gesture
+    // keeps the browser's normal wheel behaviour everywhere else.
+    event.preventDefault()
+    // Firefox reports distance in lines, everything else in pixels.
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+    if (!delta) return
+    const next = rotating
+      ? { ...t, rot: normalizeRot(t.rot + delta * ROT_PER_DELTA) }
+      : {
+          ...t,
+          zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, t.zoom * Math.exp(-delta * ZOOM_PER_DELTA)))
+        }
+    t = clampPan(next, img.naturalWidth, img.naturalHeight, frame.w, frame.h)
+  }
+
   function onDown(event: PointerEvent) {
     if (!img || !canvas) return
     pointerSeen = true
@@ -225,6 +251,7 @@
         onpointerup={onUp}
         onpointercancel={onUp}
         onpointerleave={onUp}
+        onwheel={onWheel}
         ontouchstart={onTouchStart}
         ontouchmove={onTouchMove}
         ontouchend={onTouchEnd}
